@@ -19,6 +19,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 /* ---------- Header (teal bar + archive icon, as in mid-fi) ---------- */
 .header{background:var(--lime);height:112px;flex:none;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 20px 14px}
+.ring.spin{animation:spin 1s linear infinite;border-top-color:transparent}
+.overlay p{max-width:280px;line-height:1.4}
 .logo-btn{display:block;padding:0;line-height:0}
 .logo-btn:active{transform:scale(.97)}
 .logo{height:40px;width:auto;display:block;margin-bottom:-2px}
@@ -141,7 +143,9 @@ const T = {
   closingH: "Bedankt!", closingP: "Jouw bericht wacht op de volgende persoon. Je mag deze pagina sluiten.",
   cropHint: "Sleep om te verplaatsen, knijp of schuif om te zoomen", usePhoto: "Gebruik foto", cancel: "Annuleren",
   crop: "Bijsnijden", removePic: "Foto verwijderen", bgColour: "Achtergrondkleur", zoom: "Zoom",
-  restart: "Demo herstarten", reset: "Alle data resetten (tester)",
+  restart: "Opnieuw beginnen",
+  loading: "Even laden…", errorH: "Dat lukte niet", errorP: "We konden het laatste bericht niet ophalen. Check je verbinding en probeer het opnieuw.",
+  retry: "Opnieuw proberen", failH: "Versturen mislukt", failP: "Je bericht is nog niet verstuurd. Probeer het opnieuw.",
   // Intro page (opened with the "i" button top right) – text taken from the mid-fi
   intro: "Hoi! Ik ben Britt.\n\nVoor een schoolopdracht wilde ik iets maken tegen al dat serieuze gedoe van elke dag. Ik mis spontaniteit! Gewoon even gek doen zonder reden of likes. Lees wat de vorige achterliet, drop zelf een hersenspinsel of zotte foto, en geef het stokje door!\n\nGroetjeeesss"
 };
@@ -165,16 +169,50 @@ const SEED = [
   {id:1,text:"Iemand moest de toon zetten voor deze estafette. Als maker ben ik dat blijkbaar. Laat iets achter voor de volgende!",photo:PHOTO_LIFT,ts:new Date("2026-12-08T12:00:00").getTime(),color:"#F097E0"}
 ];
 
-/* ---------- Storage ---------- */
-function load(){
-  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.messages && d.messages.length) return d.messages; }catch(e){}
-  return SEED.slice();
-}
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify({messages})); }catch(e){ console.warn("storage full/unavailable",e); } }
+/* =====================================================================
+   STORAGE – shared database (Supabase) so every phone sees the same relay.
+   Fill in the two values below (see the setup steps). Leave them empty and
+   the prototype falls back to localStorage (only works on ONE device).
+   ===================================================================== */
+const SUPABASE_URL = "https://vpiflxqxzsuahipmlzoq.supabase.co";   // e.g. "https://abcdefgh.supabase.co"
+const SUPABASE_KEY = "sb_publishable_q75aaGqCUe3RFAVcaUbCng_o366jFfJ";   // the public "publishable" (or legacy "anon") key – safe to put in the page
+const REMOTE = !!(SUPABASE_URL && SUPABASE_KEY);
+const PAGE = 30;           // how many posts the archive loads (newest first)
 
-let messages = load();
+const rowToMsg = r => ({id:r.id, text:r.text||"", photo:r.photo||null, color:r.color||LIME, ts:Date.parse(r.created_at)});
+async function api(path, opts={}){
+  const headers = {apikey:SUPABASE_KEY, "Content-Type":"application/json", ...(opts.headers||{})};
+  if(SUPABASE_KEY.startsWith("eyJ")) headers.Authorization = "Bearer "+SUPABASE_KEY;   // legacy JWT keys only
+  const r = await fetch(SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/"+path, {...opts, headers});
+  if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()));
+  return r.json();
+}
+// Returns messages oldest → newest. The start post (SEED) always counts as the oldest post.
+async function loadMessages(limit){
+  if(!REMOTE){
+    try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d && d.messages && d.messages.length) return d.messages; }catch(e){}
+    return SEED.slice();
+  }
+  const rows = (await api(`messages?select=*&order=created_at.desc&limit=${limit}`)).reverse();
+  const list = rows.map(rowToMsg);
+  if(rows.length < limit) list.unshift(SEED[0]);
+  return list;
+}
+async function addMessage(m){
+  if(!REMOTE){
+    const all = await loadMessages(PAGE);
+    const full = {...m, id:Date.now(), ts:Date.now()};
+    all.push(full);
+    localStorage.setItem(KEY, JSON.stringify({messages:all}));
+    return full;
+  }
+  const rows = await api("messages",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({text:m.text,photo:m.photo,color:m.color})});
+  return rowToMsg(rows[0]);
+}
+
+let messages = [];      // filled by boot()
 let draft = {text:"", photo:null, color:LIME};   // lime is the base colour
-let state = "invite";   // invite | info | action | result | archive | detail | crop | closing
+let state = "loading";   // loading | error | invite | info | action | result | archive | detail | crop | closing
 let sheetOpen = false;
 let cameFrom = "invite";
 let infoFrom = "invite";   // where the "i" button returns to
@@ -201,8 +239,11 @@ const h = (tag,attrs={},...kids)=>{ const e=document.createElement(tag);
 const fmt = ts => new Date(ts).toLocaleDateString("nl-BE",{day:"numeric",month:"short"});
 
 /* ---------- Reusable pieces ---------- */
-function header(title, left, right){ return h("div",{class:"header"}, left||null, h("button",{class:"logo-btn","aria-label":"Door/Geef – naar het hoofdscherm",onclick:()=>go("invite")}, h("img",{class:"logo",src:LOGO,alt:"Door/Geef"})), right||null); } // logo = home button
-function archiveBtn(from){ return h("button",{class:"icon-btn","aria-label":T.archiveBtn,html:I.archive,onclick:()=>go("archive",from||"invite")}); }
+function header(title, left, right){ return h("div",{class:"header"}, left||null, h("button",{class:"logo-btn","aria-label":"Door/Geef – naar het hoofdscherm",onclick:()=>messages.length?go("invite"):boot()}, h("img",{class:"logo",src:LOGO,alt:"Door/Geef"})), right||null); } // logo = home button
+function archiveBtn(from){ return h("button",{class:"icon-btn","aria-label":T.archiveBtn,html:I.archive,onclick:async()=>{
+  state="loading"; render();                       // fetch the newest posts before showing the archive
+  try{ messages=await loadMessages(PAGE); }catch(e){ console.error(e); }
+  go("archive",from||"invite"); }}); }
 function infoBtn(active){   // "i" top right: opens the intro page; on the intro page it returns
   return h("button",{class:"icon-btn right","aria-label":active?T.back:T.infoLabel,html:active?I.back:I.info,
     onclick:()=>{ if(active) go(infoFrom); else { infoFrom=state; go("info"); } }});
@@ -241,6 +282,8 @@ function render(){
   $app.innerHTML=""; $app.classList.toggle("open",sheetOpen);
   if(state==="invite") return viewInvite();
   if(state==="info") return viewInfo();
+  if(state==="loading") return viewLoading();
+  if(state==="error") return viewError();
   if(state==="action") return viewAction();
   if(state==="result") return viewResult();
   if(state==="archive") return viewArchive();
@@ -309,17 +352,25 @@ function viewAction(){
 }
 
 /* 3. FEEDBACK – overlay while saving, then check mark → result */
-function submit(){
+async function submit(){
   const text=draft.text.trim(); if(!text && !draft.photo) return;
   const ov=h("div",{class:"overlay on sending"},
     h("div",{class:"ring",html:I.check}), h("h2",{},T.sending));
   $app.append(ov);
-  setTimeout(()=>{            // fake network delay so the feedback is perceivable
-    messages.push({id:Date.now(),text,photo:draft.photo,color:draft.color,ts:Date.now()}); save();
+  const minWait=new Promise(r=>setTimeout(r,900));   // keeps the feedback visible even when the network is fast
+  try{
+    const [saved]=await Promise.all([addMessage({text,photo:draft.photo,color:draft.color}),minWait]);
+    messages.push(saved);
     draft={text:"",photo:null,color:LIME};
     ov.className="overlay on done"; ov.querySelector("h2").textContent=T.sent;
     setTimeout(()=>go("result"),1300);
-  },900);
+  }catch(e){
+    console.error(e);
+    ov.className="overlay on"; ov.innerHTML="";
+    ov.append(h("h2",{},T.failH), h("p",{},T.failP),
+      h("button",{class:"btn primary",style:"flex:none;min-width:220px",onclick:()=>{ov.remove();submit();}},T.retry),
+      h("button",{class:"btn",style:"flex:none;min-width:220px",onclick:()=>ov.remove()},T.back));
+  }
 }
 
 /* 4. END STATE / RESULT */
@@ -402,11 +453,21 @@ function viewClosing(){
   $app.append(header(""), h("div",{class:"closing"},
     h("div",{class:"ring",html:I.check}),
     h("h2",{},T.closingH), h("p",{},T.closingP),
-    h("button",{class:"btn primary",style:"flex:none;margin-top:10px",onclick:()=>go("invite")},T.restart),
-    h("button",{class:"link",onclick:()=>{ try{localStorage.removeItem(KEY);}catch(e){} messages=SEED.slice(); go("invite"); }},T.reset)));
+    h("button",{class:"btn primary",style:"flex:none;margin-top:10px",onclick:boot},T.restart)));
 }
 
-render();
+/* Loading / error screens */
+function viewLoading(){ $app.append(header(""), h("div",{class:"closing"}, h("div",{class:"ring spin"}), h("p",{},T.loading))); }
+function viewError(){ $app.append(header(""), h("div",{class:"closing"}, h("h2",{},T.errorH), h("p",{},T.errorP),
+  h("button",{class:"btn primary",style:"flex:none",onclick:boot},T.retry))); }
+
+/* Start: fetch the newest post (this is what a scanner sees first) */
+async function boot(){
+  state="loading"; render();
+  try{ messages=await loadMessages(1); go("invite"); }
+  catch(e){ console.error(e); go("error"); }
+}
+boot();
 </script>
 </body>
 </html>
