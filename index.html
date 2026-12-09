@@ -19,6 +19,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 /* ---------- Header (teal bar + archive icon, as in mid-fi) ---------- */
 .header{background:var(--lime);height:112px;flex:none;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 20px 14px}
+.logo-btn{display:block;padding:0;line-height:0}
+.logo-btn:active{transform:scale(.97)}
 .logo{height:40px;width:auto;display:block;margin-bottom:-2px}
 .icon-btn{position:absolute;left:20px;bottom:14px;width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:10px}
 .icon-btn svg{width:38px;height:38px}
@@ -184,7 +186,7 @@ const active = () => messages[messages.length-1];
 /* ---------- Icons ---------- */
 const I = {
   // Real archive-box icon: lid on top, box below with a handle slot (no download arrow)
-  archive:`<svg viewBox="0 0 40 40"><rect x="3" y="6" width="34" height="9" rx="2.5" fill="#EE5A28"/><path d="M6 17h28v14a3.5 3.5 0 0 1-3.5 3.5h-21A3.5 3.5 0 0 1 6 31z" fill="#EE5A28"/><rect x="15" y="21" width="10" height="3.6" rx="1.8" fill="#D8EE7A"/></svg>`,
+  archive:`<svg viewBox="0 0 40 40" fill="none" stroke="#EE5A28" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="32" height="9" rx="2.5"/><path d="M7 15v16a3.5 3.5 0 0 0 3.5 3.5h19A3.5 3.5 0 0 0 33 31V15"/><path d="M16 22.5h8"/></svg>`,
   plus:`<svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="30" fill="none" stroke="#fff" stroke-width="7"/><path d="M35 18v34M18 35h34" stroke="#fff" stroke-width="7"/></svg>`,
   pic:`<svg viewBox="0 0 56 56"><rect x="5" y="5" width="46" height="46" rx="7" fill="none" stroke="#EE5A28" stroke-width="5"/><path d="M12 42l10-12 7 8 6-6 9 10z" fill="#EE5A28"/></svg>`,
   txt:`<svg viewBox="0 0 56 56"><path d="M6 8h44v32H20l-14 10z" fill="none" stroke="#EE5A28" stroke-width="5" stroke-linejoin="round"/></svg>`,
@@ -199,7 +201,7 @@ const h = (tag,attrs={},...kids)=>{ const e=document.createElement(tag);
 const fmt = ts => new Date(ts).toLocaleDateString("nl-BE",{day:"numeric",month:"short"});
 
 /* ---------- Reusable pieces ---------- */
-function header(title, left, right){ return h("div",{class:"header"}, left||null, h("img",{class:"logo",src:LOGO,alt:"Door/Geef"}), right||null); } // logo replaces the title
+function header(title, left, right){ return h("div",{class:"header"}, left||null, h("button",{class:"logo-btn","aria-label":"Door/Geef – naar het hoofdscherm",onclick:()=>go("invite")}, h("img",{class:"logo",src:LOGO,alt:"Door/Geef"})), right||null); } // logo = home button
 function archiveBtn(from){ return h("button",{class:"icon-btn","aria-label":T.archiveBtn,html:I.archive,onclick:()=>go("archive",from||"invite")}); }
 function infoBtn(active){   // "i" top right: opens the intro page; on the intro page it returns
   return h("button",{class:"icon-btn right","aria-label":active?T.back:T.infoLabel,html:active?I.back:I.info,
