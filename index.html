@@ -54,8 +54,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .footer.btns{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 16px;height:auto;min-height:78px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-top:10px}
 
 /* ---------- Bottom sheet (Reply with picture / text) ---------- */
-.backdrop{position:absolute;inset:0;background:rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .25s}
-.sheet{position:absolute;left:0;right:0;bottom:0;height:42%;background:var(--lime);padding:36px 36px 0;transform:translateY(100%);transition:transform .3s ease}
+.backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:42%;background:var(--lime);padding:36px 36px 0;transform:translateY(100%);transition:transform .3s ease;z-index:21}
 .open .backdrop{opacity:1;pointer-events:auto}
 .open .sheet{transform:none}
 .opt{display:flex;align-items:center;gap:20px;font-size:18px;padding:12px 0;width:100%;text-align:left;color:#000}
