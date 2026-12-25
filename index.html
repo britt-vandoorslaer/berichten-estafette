@@ -39,16 +39,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .note.strong{font-weight:700;color:var(--ink);font-size:16px}
 
 /* ---------- Cards (grey rounded blocks) ---------- */
-.stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:16px 26px 56px;overflow:auto}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:16px 26px 100px;overflow:auto;-webkit-overflow-scrolling:touch}
 .card{background:var(--card);border-radius:var(--radius);overflow:hidden}
-.card.photo{flex:none;width:100%;aspect-ratio:4/5;background-size:cover;background-position:center;position:relative;overflow:hidden} /* 4:5 = the crop ratio (CROP_W/CROP_H in JS) */
+.card.photo{flex:none;width:100%;max-width:100%;aspect-ratio:4/5;max-height:min(58dvh,520px);background-size:cover;background-position:center;position:relative;overflow:hidden;margin-inline:auto} /* 4:5; capped so frame clears the + */
 .card.text{flex:none;min-height:130px;padding:22px 24px;font-size:20px;line-height:1.35;display:flex;align-items:center;overflow-wrap:anywhere}
 .card.text.big{flex:1;font-size:24px}
 .note{font-size:14px;color:var(--muted);text-align:center}
 
 /* ---------- Footer + FAB ---------- */
-.footer{background:var(--lime);height:78px;flex:none;position:relative}
-.fab{position:absolute;left:50%;top:-24px;transform:translateX(-50%);width:98px;height:98px;border-radius:50%;background:var(--accent);box-shadow:0 6px 18px rgba(0,0,0,.18);display:grid;place-items:center}
+.footer{background:var(--lime);height:78px;flex:none;position:relative;z-index:4}
+.fab{position:absolute;left:50%;top:-24px;transform:translateX(-50%);width:98px;height:98px;border-radius:50%;background:var(--accent);box-shadow:0 6px 18px rgba(0,0,0,.18);display:grid;place-items:center;z-index:5}
 .fab svg{width:70px;height:70px}
 .fab:active{transform:translateX(-50%) scale(.95)}
 .footer.btns{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 16px;height:auto;min-height:78px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-top:10px}
